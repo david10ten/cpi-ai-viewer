@@ -1,0 +1,14 @@
+{
+  "name": "cpi-ai-viewer-sample-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "cds-serve",
+    "watch": "cds watch"
+  },
+  "dependencies": {
+    "@david10ten/cpi-ai-viewer": "file:..",
+    "@sap/cds": "^9.8.0",
+    "express": "^4.21.2"
+  }
+}

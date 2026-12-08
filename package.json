@@ -1,0 +1,26 @@
+{
+  "name": "@david10ten/cpi-ai-viewer",
+  "version": "1.0.0",
+  "description": "Auto-arrange and preview SAP Integration Suite (CPI) iFlow BPMN2 diagrams inside exported .zip archives from any Node.js, CAP, Express, or CLI application.",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/david10ten/cpi-ai-viewer.git"
+  },
+  "files": [
+    "src/",
+    "ui/",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.6",
+    "adm-zip": "^0.5.16"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

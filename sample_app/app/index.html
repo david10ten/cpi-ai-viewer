@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CPI AI Viewer · Sample CAP App</title>
+  <style>
+    body { margin: 0; font-family: "72", "Segoe UI", Arial, sans-serif; background: #f5f6f7; color: #1d2d3e; }
+    header { background: #fff; border-bottom: 1px solid #d9e0e7; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 1320px; margin: 18px auto; padding: 0 20px; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .card { background: #fff; border: 1px solid #d9e0e7; border-radius: 8px; padding: 14px; }
+    .drop { border: 2px dashed #9cc3ee; border-radius: 8px; padding: 16px; text-align: center; cursor: pointer; background: #f8fbff; }
+    .drop:hover { border-color: #0070f2; background: #ebf5ff; }
+    .controls { display: grid; gap: 10px; margin-top: 12px; font-size: 12px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    select, input[type="number"] { height: 28px; border: 1px solid #cfd8e3; border-radius: 4px; padding: 0 6px; font: inherit; }
+    button { font: inherit; font-weight: 600; padding: 8px 12px; border-radius: 6px; border: 1px solid #cfd8e3; background: #fff; cursor: pointer; }
+    button.primary { background: #0070f2; border-color: #0070f2; color: #fff; }
+    button.success { background: #107e3e; border-color: #107e3e; color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { padding: 10px 12px; border-radius: 8px; background: #fff; border: 1px solid #d9e0e7; font-size: 13px; margin-bottom: 12px; }
+    .status.ok { background: #f1fdf6; border-color: #a6f4c5; color: #107e3e; }
+    .status.err { background: #fef3f2; border-color: #fecdca; color: #b42318; }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>Sample CAP App · @david10ten/cpi-ai-viewer</strong>
+      <div style="font-size:12px;color:#556b82;">Consumes <code>showPreview</code> &amp; <code>autoArrangeZip</code> via CAP OData v4</div>
+    </div>
+    <button type="button" id="downloadBtn" class="success" disabled>Download Rearranged ZIP</button>
+  </header>
+
+  <main>
+    <aside class="card">
+      <div id="drop" class="drop">
+        <strong>Upload iFlow .zip</strong>
+        <div id="fileLabel" style="font-size:12px;color:#556b82;margin-top:4px;">Click or drop exported SAP CPI .zip</div>
+        <input id="fileInput" type="file" accept=".zip" hidden />
+      </div>
+      <div class="controls">
+        <label class="row">Direction
+          <select id="processDirection">
+            <option value="vertical">Top to bottom</option>
+            <option value="horizontal">Left to right</option>
+          </select>
+        </label>
+        <label class="row">Receiver placement
+          <select id="receiverPlacement">
+            <option value="right">Right of process</option>
+            <option value="above">Above process</option>
+            <option value="nearest">Nearest edge</option>
+          </select>
+        </label>
+        <label class="row">Exception subprocess
+          <select id="exsubAlignment">
+            <option value="center">Bottom-center</option>
+            <option value="left">Bottom-left</option>
+            <option value="right">Bottom-right</option>
+            <option value="space">Best use of space</option>
+          </select>
+        </label>
+        <label class="row">Wrap steps (Snake) <input id="snake" type="checkbox" /></label>
+        <label class="row">Steps per row <input id="stepsPerRow" type="number" min="2" max="20" value="5" style="width:64px" /></label>
+        <button type="button" id="previewBtn" disabled>Show Preview</button>
+        <button type="button" id="runBtn" class="primary" disabled>Auto Arrange ZIP</button>
+      </div>
+    </aside>
+
+    <section>
+      <div id="status" class="status">Select an SAP CPI iFlow .zip to preview or auto-arrange.</div>
+      <cpi-iflow-viewer id="viewer"></cpi-iflow-viewer>
+    </section>
+  </main>
+
+  <script src="/iflow-viewer.js"></script>
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const drop = document.getElementById('drop');
+    const previewBtn = document.getElementById('previewBtn');
+    const runBtn = document.getElementById('runBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const status = document.getElementById('status');
+    const viewer = document.getElementById('viewer');
+    let currentFile = null;
+    let lastResult = null;
+
+    drop.onclick = () => fileInput.click();
+    drop.ondragover = e => e.preventDefault();
+    drop.ondrop = e => { e.preventDefault(); if (e.dataTransfer.files?.[0]) pick(e.dataTransfer.files[0]); };
+    fileInput.onchange = () => { if (fileInput.files?.[0]) pick(fileInput.files[0]); };
+
+    function pick(file) {
+      currentFile = file;
+      document.getElementById('fileLabel').textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
+      previewBtn.disabled = false;
+      runBtn.disabled = false;
+      void callAction('showPreview');
+    }
+
+    function readSettings() {
+      return {
+        processDirection: document.getElementById('processDirection').value,
+        receiverPlacement: document.getElementById('receiverPlacement').value,
+        exsubAlignment: document.getElementById('exsubAlignment').value,
+        snake: document.getElementById('snake').checked,
+        stepsPerRow: Number(document.getElementById('stepsPerRow').value)
+      };
+    }
+
+    async function toBase64(file) {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 8192) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      }
+      return btoa(bin);
+    }
+
+    async function callAction(actionName) {
+      if (!currentFile) return;
+      previewBtn.disabled = true;
+      runBtn.disabled = true;
+      status.className = 'status';
+      status.textContent = `Calling CAP /odata/v4/arranger/${actionName}…`;
+      try {
+        const zipBase64 = await toBase64(currentFile);
+        const res = await fetch(`/odata/v4/arranger/${actionName}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fileName: currentFile.name,
+            zipBase64,
+            settings: readSettings(),
+            ...(actionName === 'showPreview' ? { view: 'after' } : {})
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || `${actionName} failed`);
+
+        const iflows = JSON.parse(data.iflowsJson);
+        const warnings = JSON.parse(data.warningsJson || '[]');
+        lastResult = { ...data, iflows, warnings };
+        viewer.setResult(lastResult);
+        downloadBtn.disabled = !data.zipBase64;
+        status.className = 'status ok';
+        status.textContent = `${actionName}: ${data.iflowCount} iFlow(s), ${data.processCount} process(es), ${data.stepCount} step(s), ${data.preservedFilesCount} preserved non-.iflw file(s).` +
+          (warnings.length ? ' Warnings: ' + warnings.join(' ') : '');
+      } catch (err) {
+        status.className = 'status err';
+        status.textContent = err.message;
+      } finally {
+        previewBtn.disabled = !currentFile;
+        runBtn.disabled = !currentFile;
+      }
+    }
+
+    previewBtn.onclick = () => void callAction('showPreview');
+    runBtn.onclick = () => void callAction('autoArrangeZip');
+    downloadBtn.onclick = () => {
+      if (!lastResult?.zipBase64) return;
+      const bin = atob(lastResult.zipBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = lastResult.arrangedZipName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    };
+  </script>
+</body>
+</html>
