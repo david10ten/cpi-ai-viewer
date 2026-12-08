@@ -100,7 +100,7 @@ Renders a standalone SVG string from any `before` or `after` `PreviewSnapshot`.
 | :--- | :--- | :--- | :--- |
 | `processDirection` | `'vertical' \| 'horizontal'` | `'vertical'` | Stack pools top-to-bottom or left-to-right |
 | `levelPacking` | `'rows' \| 'wrap' \| 'tiles'` | `'rows'` | Pack process call hierarchy rows |
-| `receiverPlacement` | `'right' \| 'above' \| 'nearest'` | `'right'` | Where external Receiver boxes sit relative to the pool |
+| `receiverPlacement` | `'above' \| 'right' \| 'nearest'` | `'above'` | Where external Receiver boxes sit relative to the pool |
 | `exsubAlignment` | `'left' \| 'center' \| 'right' \| 'space'` | `'center'` | Exception Subprocess placement (`'space'` fits border pockets) |
 | `snake` | `boolean` | `false` | Wrap long linear step sequences into multi-row snake/zigzag |
 | `snakeStyle` | `'alternating' \| 'return'` | `'alternating'` | Zigzag or left-to-right on every row |

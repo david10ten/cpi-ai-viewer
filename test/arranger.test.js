@@ -99,6 +99,9 @@ function makeZip(xml) {
 }
 
 test('CpiViewer.showPreview returns before/after SVG previews without repacking ZIP', () => {
+  const defaultViewer = new CpiViewer();
+  assert.equal(defaultViewer.getDefaultSettings().receiverPlacement, 'above');
+
   const viewer = new CpiViewer({ receiverPlacement: 'right' });
   const zipBuf = makeZip(buildTestIflw());
 

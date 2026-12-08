@@ -20,7 +20,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   receiverWidth: 100,
   receiverHeight: 140,
   receiverStackGap: 24,
-  receiverPlacement: 'right',
+  receiverPlacement: 'above',
   fitText: true,
   hierarchy: true,
   traversalOrder: 'breadth',
